@@ -1,6 +1,6 @@
 import type { AppData, Deck, Flashcard } from './models'
 
-function comparableName(name: string) {
+export function comparableName(name: string) {
   return name.trim().replace(/\s+/gu, ' ').normalize('NFC').toLowerCase()
 }
 
