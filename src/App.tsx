@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createFlashcard, removeFlashcard } from './domain/cards'
 import { removeDeck } from './domain/decks'
-import type { Deck, Flashcard } from './domain/models'
+import type { AppData, Deck, Flashcard, StudyOutcome } from './domain/models'
+import { finishStudySession, recordStudyAnswer, startStudySession } from './domain/study'
+import type { StudyResult } from './domain/study'
 import DeckPage from './features/DeckPage'
 import DecksPage from './features/DecksPage'
 import SettingsPage from './features/SettingsPage'
+import StudyPage from './features/StudyPage'
 import { loadAppData, saveAppData } from './storage/appDataStorage'
 
 const storageMessages = {
@@ -12,16 +15,25 @@ const storageMessages = {
   unavailable: 'ذخیره‌سازی محلی در دسترس نیست. تغییرات ممکن است بعد از بستن صفحه از دست بروند.',
 }
 
-type Page = { kind: 'decks' } | { kind: 'deck'; deckId: Deck['id'] } | { kind: 'settings' }
+type Page = { kind: 'decks' } | { kind: 'deck' | 'study'; deckId: Deck['id'] } | { kind: 'settings' }
+
+interface AppState {
+  data: AppData
+  result: StudyResult | null
+}
 
 export default function App() {
   const [initialSnapshot] = useState(loadAppData)
-  const [data, setData] = useState(initialSnapshot.data)
+  const [{ data, result }, setAppState] = useState<AppState>({ data: initialSnapshot.data, result: null })
   const [storageStatus, setStorageStatus] = useState(initialSnapshot.status)
-  const [page, setPage] = useState<Page>({ kind: 'decks' })
+  const [page, setPage] = useState<Page>(() => {
+    const savedSession = initialSnapshot.data.activeSession
+    return savedSession ? { kind: 'study', deckId: savedSession.deckId } : { kind: 'decks' }
+  })
   const lastSavedData = useRef(data)
   const mainRef = useRef<HTMLElement>(null)
-  const selectedDeck = page.kind === 'deck' ? data.decks.find((deck) => deck.id === page.deckId) : undefined
+  const selectedDeck = 'deckId' in page ? data.decks.find((deck) => deck.id === page.deckId) : undefined
+  const activeSession = data.activeSession
 
   useLayoutEffect(() => {
     // Keep the stored snapshot intact until the user actually changes data.
@@ -38,6 +50,10 @@ export default function App() {
   useEffect(() => {
     mainRef.current?.focus()
   }, [page])
+
+  function setData(update: (current: AppData) => AppData) {
+    setAppState((current) => ({ ...current, data: update(current.data) }))
+  }
 
   function saveDeck(name: string, deckId?: Deck['id']) {
     if (deckId === undefined) {
@@ -73,6 +89,26 @@ export default function App() {
     setData((current) => removeFlashcard(current, cardId))
   }
 
+  function openStudy(requestedDeckId: Deck['id']) {
+    const deckId = activeSession?.deckId ?? requestedDeckId
+    if (!activeSession) {
+      const sessionId = crypto.randomUUID()
+      const now = Date.now()
+      setAppState((current) => ({ data: startStudySession(current.data, deckId, sessionId, now), result: null }))
+    }
+    setPage({ kind: 'study', deckId })
+  }
+
+  function answerStudyCard(sessionId: string, cardId: Flashcard['id'], outcome: StudyOutcome) {
+    const now = Date.now()
+    setAppState((current) => recordStudyAnswer(current.data, sessionId, cardId, outcome, now) ?? current)
+  }
+
+  function endStudy(sessionId: string) {
+    const now = Date.now()
+    setAppState((current) => finishStudySession(current.data, sessionId, now) ?? current)
+  }
+
   return (
     <>
       <header className="site-header">
@@ -90,6 +126,15 @@ export default function App() {
             >
               مجموعه‌ها
             </button>
+            {activeSession && page.kind !== 'study' && (
+              <button
+                className="button button-quiet"
+                type="button"
+                onClick={() => openStudy(activeSession.deckId)}
+              >
+                ادامهٔ جلسه
+              </button>
+            )}
             <button
               className="button button-quiet"
               type="button"
@@ -113,11 +158,25 @@ export default function App() {
               settings: { ...current.settings, testMode },
             }))}
           />
+        ) : selectedDeck && page.kind === 'study' ? (
+          <StudyPage
+            key={selectedDeck.id}
+            deck={selectedDeck}
+            cards={data.cards.filter((card) => card.deckId === selectedDeck.id)}
+            session={activeSession}
+            result={result}
+            onAnswer={answerStudyCard}
+            onEnd={endStudy}
+            onRetry={() => openStudy(selectedDeck.id)}
+            onBack={() => setPage({ kind: 'deck', deckId: selectedDeck.id })}
+          />
         ) : selectedDeck ? (
           <DeckPage
             key={selectedDeck.id}
             deck={selectedDeck}
             cards={data.cards.filter((card) => card.deckId === selectedDeck.id)}
+            activeStudyDeckId={activeSession?.deckId}
+            onStudy={() => openStudy(selectedDeck.id)}
             onBack={() => setPage({ kind: 'decks' })}
             onSave={(text, cardId) => saveCard(selectedDeck.id, text, cardId)}
             onDelete={deleteCard}

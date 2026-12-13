@@ -9,6 +9,8 @@ type CardDialog = { kind: 'create' } | { kind: 'edit' | 'delete'; card: Flashcar
 interface DeckPageProps {
   deck: Deck
   cards: Flashcard[]
+  activeStudyDeckId?: Deck['id']
+  onStudy: () => void
   onBack: () => void
   onSave: (text: CardText, id?: Flashcard['id']) => void
   onDelete: (id: Flashcard['id']) => void
@@ -16,7 +18,7 @@ interface DeckPageProps {
 
 const numberFormat = new Intl.NumberFormat('fa-IR')
 
-export default function DeckPage({ deck, cards, onBack, onSave, onDelete }: DeckPageProps) {
+export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBack, onSave, onDelete }: DeckPageProps) {
   const [dialog, setDialog] = useState<CardDialog | null>(null)
   const closeDialog = () => setDialog(null)
 
@@ -27,9 +29,16 @@ export default function DeckPage({ deck, cards, onBack, onSave, onDelete }: Deck
       </button>
       <div className="page-heading">
         <h1><bdi>{deck.name}</bdi></h1>
-        <button className="button button-primary" onClick={() => setDialog({ kind: 'create' })}>
-          ساخت فلش‌کارت
-        </button>
+        <div className="item-actions">
+          <button className="button" onClick={() => setDialog({ kind: 'create' })}>
+            ساخت فلش‌کارت
+          </button>
+          {cards.length > 0 && (
+            <button className="button button-primary" onClick={onStudy}>
+              {activeStudyDeckId ? 'ادامهٔ جلسهٔ فعال' : 'شروع مطالعه'}
+            </button>
+          )}
+        </div>
       </div>
 
       {cards.length === 0 ? (

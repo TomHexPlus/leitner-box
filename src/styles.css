@@ -56,7 +56,7 @@ button { cursor: pointer; }
   font-weight: 750;
 }
 
-.site-nav { display: flex; gap: var(--space-1); }
+.site-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .site-nav [aria-current='page'] { background: var(--accent-soft); color: var(--accent-hover); }
 
 .brand-mark {
@@ -115,6 +115,60 @@ button { cursor: pointer; }
 
 .setting-card label { font-weight: 700; cursor: pointer; }
 .setting-card p { color: var(--muted); margin-block-start: var(--space-1); }
+
+.study-frame { max-inline-size: 45rem; margin-inline: auto; }
+.study-deck { color: var(--muted); overflow-wrap: anywhere; }
+
+.study-progress { margin-block-end: var(--space-3); }
+
+.study-progress-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.study-progress-label span { color: var(--muted); }
+.study-progress progress { display: block; inline-size: 100%; accent-color: var(--accent); margin-block-start: var(--space-1); }
+
+.study-card {
+  display: grid;
+  gap: var(--space-4);
+  padding: clamp(1rem, 4vw, 2rem);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.study-card h2 { font-size: 1rem; margin-block-end: var(--space-1); }
+.study-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.study-card-text { font-size: 1.2rem; }
+.study-card :focus { outline-offset: 3px; }
+
+.study-answer {
+  background: var(--accent-soft);
+  padding: var(--space-3);
+  border-radius: 0.5rem;
+}
+
+.study-card-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.study-retry { margin-block-start: var(--space-3); }
+
+.study-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-2);
+}
+
+.study-results > div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 0.5rem;
+  background: var(--accent-soft);
+}
+
+.study-results dt { color: var(--muted); font-size: 0.85rem; }
+.study-results dd { font-weight: 700; overflow-wrap: anywhere; }
 
 .page-heading {
   display: flex;

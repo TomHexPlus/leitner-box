@@ -25,7 +25,7 @@ function isBox(value: unknown): value is BoxNumber {
 }
 
 function isTimestamp(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 8_640_000_000_000_000
 }
 
 function isDeck(value: unknown): value is Deck {
