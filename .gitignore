@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.pnpm-store/
+logs/
+*.log
+.env
+.env.local
+.env.*.local
+*.tsbuildinfo
+.idea/
+.DS_Store
+Thumbs.db
