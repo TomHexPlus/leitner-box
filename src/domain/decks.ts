@@ -1,3 +1,4 @@
+import { isCardDue } from './leitner'
 import type { AppData, Deck, Flashcard } from './models'
 
 export function comparableName(name: string) {
@@ -18,7 +19,7 @@ export function getDeckCardCounts(cards: Flashcard[], now: number) {
   for (const card of cards) {
     const count = counts.get(card.deckId) ?? { total: 0, due: 0 }
     count.total += 1
-    if (card.nextReviewAt <= now) count.due += 1
+    if (isCardDue(card, now)) count.due += 1
     counts.set(card.deckId, count)
   }
 

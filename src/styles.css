@@ -39,13 +39,25 @@ button { cursor: pointer; }
   border-block-end: 1px solid var(--line);
 }
 
+.header-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-block-size: 4.25rem;
+  gap: var(--space-1);
+  padding-block: var(--space-1);
+}
+
 .brand {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-block-size: 4.25rem;
   font-weight: 750;
 }
+
+.site-nav { display: flex; gap: var(--space-1); }
+.site-nav [aria-current='page'] { background: var(--accent-soft); color: var(--accent-hover); }
 
 .brand-mark {
   display: inline-grid;
@@ -81,6 +93,28 @@ button { cursor: pointer; }
   background: var(--surface);
   color: var(--muted);
 }
+
+.setting-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-2);
+  max-inline-size: 36rem;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.setting-card input {
+  accent-color: var(--accent);
+  inline-size: 1.15rem;
+  block-size: 1.15rem;
+  margin: 0.2rem 0 0;
+}
+
+.setting-card label { font-weight: 700; cursor: pointer; }
+.setting-card p { color: var(--muted); margin-block-start: var(--space-1); }
 
 .page-heading {
   display: flex;

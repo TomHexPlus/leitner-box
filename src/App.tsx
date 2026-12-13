@@ -4,6 +4,7 @@ import { removeDeck } from './domain/decks'
 import type { Deck, Flashcard } from './domain/models'
 import DeckPage from './features/DeckPage'
 import DecksPage from './features/DecksPage'
+import SettingsPage from './features/SettingsPage'
 import { loadAppData, saveAppData } from './storage/appDataStorage'
 
 const storageMessages = {
@@ -11,14 +12,16 @@ const storageMessages = {
   unavailable: 'ذخیره‌سازی محلی در دسترس نیست. تغییرات ممکن است بعد از بستن صفحه از دست بروند.',
 }
 
+type Page = { kind: 'decks' } | { kind: 'deck'; deckId: Deck['id'] } | { kind: 'settings' }
+
 export default function App() {
   const [initialSnapshot] = useState(loadAppData)
   const [data, setData] = useState(initialSnapshot.data)
   const [storageStatus, setStorageStatus] = useState(initialSnapshot.status)
-  const [selectedDeckId, setSelectedDeckId] = useState<Deck['id'] | null>(null)
+  const [page, setPage] = useState<Page>({ kind: 'decks' })
   const lastSavedData = useRef(data)
   const mainRef = useRef<HTMLElement>(null)
-  const selectedDeck = data.decks.find((deck) => deck.id === selectedDeckId)
+  const selectedDeck = page.kind === 'deck' ? data.decks.find((deck) => deck.id === page.deckId) : undefined
 
   useLayoutEffect(() => {
     // Keep the stored snapshot intact until the user actually changes data.
@@ -34,7 +37,7 @@ export default function App() {
 
   useEffect(() => {
     mainRef.current?.focus()
-  }, [selectedDeckId])
+  }, [page])
 
   function saveDeck(name: string, deckId?: Deck['id']) {
     if (deckId === undefined) {
@@ -73,21 +76,49 @@ export default function App() {
   return (
     <>
       <header className="site-header">
-        <div className="shell brand">
-          <span className="brand-mark" aria-hidden="true" />
-          جعبه لایتنر
+        <div className="shell header-content">
+          <div className="brand">
+            <span className="brand-mark" aria-hidden="true" />
+            جعبه لایتنر
+          </div>
+          <nav className="site-nav" aria-label="صفحه‌های برنامه">
+            <button
+              className="button button-quiet"
+              type="button"
+              aria-current={page.kind === 'decks' ? 'page' : undefined}
+              onClick={() => setPage({ kind: 'decks' })}
+            >
+              مجموعه‌ها
+            </button>
+            <button
+              className="button button-quiet"
+              type="button"
+              aria-current={page.kind === 'settings' ? 'page' : undefined}
+              onClick={() => setPage({ kind: 'settings' })}
+            >
+              تنظیمات
+            </button>
+          </nav>
         </div>
       </header>
       <main className="shell main-content" ref={mainRef} tabIndex={-1}>
         {storageStatus !== 'ready' && (
           <p className="storage-notice" role="status">{storageMessages[storageStatus]}</p>
         )}
-        {selectedDeck ? (
+        {page.kind === 'settings' ? (
+          <SettingsPage
+            testMode={data.settings.testMode}
+            onChangeTestMode={(testMode) => setData((current) => ({
+              ...current,
+              settings: { ...current.settings, testMode },
+            }))}
+          />
+        ) : selectedDeck ? (
           <DeckPage
             key={selectedDeck.id}
             deck={selectedDeck}
             cards={data.cards.filter((card) => card.deckId === selectedDeck.id)}
-            onBack={() => setSelectedDeckId(null)}
+            onBack={() => setPage({ kind: 'decks' })}
             onSave={(text, cardId) => saveCard(selectedDeck.id, text, cardId)}
             onDelete={deleteCard}
           />
@@ -95,7 +126,7 @@ export default function App() {
           <DecksPage
             decks={data.decks}
             cards={data.cards}
-            onOpen={setSelectedDeckId}
+            onOpen={(deckId) => setPage({ kind: 'deck', deckId })}
             onSave={saveDeck}
             onDelete={(deckId) => setData((current) => removeDeck(current, deckId))}
           />
