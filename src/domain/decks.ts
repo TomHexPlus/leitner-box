@@ -1,4 +1,4 @@
-import { isCardDue } from './leitner'
+import { isCardDue } from './leitner.ts'
 import type { AppData, Deck, Flashcard } from './models'
 
 export function comparableName(name: string) {

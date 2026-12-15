@@ -1,5 +1,5 @@
-import { comparableName } from '../domain/decks'
-import type { AppData, BoxNumber, Deck, Flashcard, Settings, StudyAnswer, StudySession } from '../domain/models'
+import { isBox, isRecord, isText, isTimestamp, readCardCatalog } from '../domain/cardCatalog'
+import type { AppData, Flashcard, Settings, StudyAnswer, StudySession } from '../domain/models'
 
 const STORAGE_KEY = 'leitner-box:data:v1'
 
@@ -10,36 +10,6 @@ interface LoadResult {
 
 function emptyData(): AppData {
   return { decks: [], cards: [], activeSession: null, settings: { testMode: false } }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isText(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0
-}
-
-function isBox(value: unknown): value is BoxNumber {
-  return value === 1 || value === 2 || value === 3 || value === 4 || value === 5
-}
-
-function isTimestamp(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 8_640_000_000_000_000
-}
-
-function isDeck(value: unknown): value is Deck {
-  return isRecord(value) && isText(value.id) && isText(value.name)
-}
-
-function isCard(value: unknown): value is Flashcard {
-  return isRecord(value)
-    && isText(value.id)
-    && isText(value.deckId)
-    && isText(value.question)
-    && isText(value.answer)
-    && isBox(value.box)
-    && isTimestamp(value.nextReviewAt)
 }
 
 function isAnswer(value: unknown): value is StudyAnswer {
@@ -88,29 +58,10 @@ function readSettings(value: unknown): Settings | null {
 function readSnapshot(value: unknown): LoadResult {
   if (!isRecord(value)) return { data: emptyData(), status: 'recovered' }
 
-  const storedDecks: unknown[] = Array.isArray(value.decks) ? value.decks : []
-  const storedCards: unknown[] = Array.isArray(value.cards) ? value.cards : []
-  const decks = new Map<string, Deck>()
-  const deckNames = new Set<string>()
-
-  for (const deck of storedDecks) {
-    if (!isDeck(deck) || decks.has(deck.id)) continue
-    const name = comparableName(deck.name)
-    if (!name || deckNames.has(name)) continue
-    decks.set(deck.id, deck)
-    deckNames.add(name)
-  }
-
-  const cards = new Map<string, Flashcard>()
-  for (const card of storedCards) {
-    if (!isCard(card) || !decks.has(card.deckId) || cards.has(card.id)) continue
-    cards.set(card.id, card)
-  }
-
+  const { decks, cards, complete } = readCardCatalog(value)
   const activeSession = readSession(value.activeSession, cards)
   const settings = readSettings(value.settings)
-  const needsRecovery = !Array.isArray(value.decks) || !Array.isArray(value.cards)
-    || decks.size !== storedDecks.length || cards.size !== storedCards.length
+  const needsRecovery = !complete
     || (value.activeSession !== null && activeSession === null) || settings === null
 
   return {

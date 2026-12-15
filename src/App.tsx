@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { mergeCardTransfer } from './domain/cardTransfer'
 import { createFlashcard, removeFlashcard } from './domain/cards'
 import { removeDeck } from './domain/decks'
 import type { AppData, Deck, Flashcard, StudyMode, StudyOutcome } from './domain/models'
 import { finishStudySession, recordStudyAnswer, startStudySession, timedCardDurationMs } from './domain/study'
 import type { StudyResult } from './domain/study'
+import AllCardsPage from './features/AllCardsPage'
 import DeckPage from './features/DeckPage'
 import DecksPage from './features/DecksPage'
 import SettingsPage from './features/SettingsPage'
@@ -16,7 +18,7 @@ const storageMessages = {
 }
 
 type Page = { kind: 'decks' } | { kind: 'deck'; deckId: Deck['id'] }
-  | { kind: 'study'; deckId: Deck['id']; mode: StudyMode } | { kind: 'settings' }
+  | { kind: 'study'; deckId: Deck['id']; mode: StudyMode } | { kind: 'settings' } | { kind: 'cards' }
 
 interface AppState {
   data: AppData
@@ -146,6 +148,14 @@ export default function App() {
             >
               مجموعه‌ها
             </button>
+            <button
+              className="button button-quiet"
+              type="button"
+              aria-current={page.kind === 'cards' ? 'page' : undefined}
+              onClick={() => setPage({ kind: 'cards' })}
+            >
+              همهٔ کارت‌ها
+            </button>
             {activeSession && page.kind !== 'study' && (
               <button
                 className="button button-quiet"
@@ -177,6 +187,12 @@ export default function App() {
               ...current,
               settings: { ...current.settings, testMode },
             }))}
+          />
+        ) : page.kind === 'cards' ? (
+          <AllCardsPage
+            decks={data.decks}
+            cards={data.cards}
+            onImport={(transfer) => setData((current) => mergeCardTransfer(current, transfer))}
           />
         ) : selectedDeck && page.kind === 'study' ? (
           <StudyPage
