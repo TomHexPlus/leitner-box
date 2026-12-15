@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
+import StatusNotice from '../components/StatusNotice'
 import { searchCards } from '../domain/cardSearch'
 import type { ReviewFilter } from '../domain/cardSearch'
 import { parseCardTransfer, serializeCardTransfer } from '../domain/cardTransfer'
@@ -80,21 +81,18 @@ export default function AllCardsPage({ decks, cards, onImport }: AllCardsPagePro
     <>
       <div className="page-heading">
         <h1>همهٔ کارت‌ها</h1>
-        <div className="item-actions">
+        <div className="item-actions" aria-busy={importing}>
           <button className="button" type="button" onClick={exportCards}>خروجی JSON</button>
           <button className="button button-primary" type="button" disabled={importing} onClick={() => inputRef.current?.click()}>
-            {importing ? 'در حال خواندن فایل…' : 'ورود JSON'}
+            ورود JSON
           </button>
           <input ref={inputRef} type="file" accept=".json,application/json" onChange={importCards} hidden />
         </div>
       </div>
 
-      {notice && (
-        <p className={notice.kind === 'error' ? 'storage-notice transfer-error' : 'storage-notice'}
-          role={notice.kind === 'error' ? 'alert' : 'status'}>
-          {notice.message}
-        </p>
-      )}
+      {importing ? (
+        <StatusNotice tone="loading">در حال خواندن فایل JSON…</StatusNotice>
+      ) : notice && <StatusNotice tone={notice.kind}>{notice.message}</StatusNotice>}
 
       <div className="card-filters">
         <label className="field">
@@ -122,20 +120,25 @@ export default function AllCardsPage({ decks, cards, onImport }: AllCardsPagePro
 
       {visibleCards.length ? (
         <ul className="item-grid">
-          {visibleCards.map((card) => (
-            <li key={card.id} className="item flashcard">
-              <article aria-label={`فلش‌کارت ${card.question}`}>
-                <div className="card-catalog-meta">
-                  <bdi>{deckNames.get(card.deckId)}</bdi>
-                  <span className="card-meta">{isCardDue(card, now) ? 'سررسیدشده' : 'سررسیدنشده'}</span>
-                </div>
-                <dl className="card-text">
-                  <div><dt>سؤال</dt><dd dir="auto">{card.question}</dd></div>
-                  <div><dt>پاسخ</dt><dd dir="auto">{card.answer}</dd></div>
-                </dl>
-              </article>
-            </li>
-          ))}
+          {visibleCards.map((card) => {
+            const due = isCardDue(card, now)
+            return (
+              <li key={card.id} className="item flashcard">
+                <article aria-label={`فلش‌کارت ${card.question}`}>
+                  <div className="card-catalog-meta">
+                    <bdi>{deckNames.get(card.deckId)}</bdi>
+                    <span className={due ? 'card-meta' : 'card-meta card-meta-upcoming'}>
+                      {due ? 'سررسیدشده' : 'سررسیدنشده'}
+                    </span>
+                  </div>
+                  <dl className="card-text">
+                    <div><dt>سؤال</dt><dd dir="auto">{card.question}</dd></div>
+                    <div><dt>پاسخ</dt><dd dir="auto">{card.answer}</dd></div>
+                  </dl>
+                </article>
+              </li>
+            )
+          })}
         </ul>
       ) : (
         <div className="empty-state">

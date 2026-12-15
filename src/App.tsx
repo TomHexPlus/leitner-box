@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import StatusNotice from './components/StatusNotice'
 import { mergeCardTransfer } from './domain/cardTransfer'
 import { createFlashcard, removeFlashcard } from './domain/cards'
 import { removeDeck } from './domain/decks'
@@ -42,6 +43,7 @@ export default function App() {
       : { kind: 'decks' }
   })
   const lastSavedData = useRef(data)
+  const lastPage = useRef(page)
   const mainRef = useRef<HTMLElement>(null)
   const cardDeadline = useRef<CardDeadline | null>(null)
   const selectedDeck = 'deckId' in page ? data.decks.find((deck) => deck.id === page.deckId) : undefined
@@ -60,7 +62,10 @@ export default function App() {
   }, [data])
 
   useEffect(() => {
-    mainRef.current?.focus()
+    if (lastPage.current === page) return
+    lastPage.current = page
+    window.scrollTo(0, 0)
+    mainRef.current?.focus({ preventScroll: true })
   }, [page])
 
   function setData(update: (current: AppData) => AppData) {
@@ -133,6 +138,7 @@ export default function App() {
 
   return (
     <>
+      <a className="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
       <header className="site-header">
         <div className="shell header-content">
           <div className="brand">
@@ -143,7 +149,7 @@ export default function App() {
             <button
               className="button button-quiet"
               type="button"
-              aria-current={page.kind === 'decks' ? 'page' : undefined}
+              aria-current={page.kind === 'decks' ? 'page' : 'deckId' in page ? 'location' : undefined}
               onClick={() => setPage({ kind: 'decks' })}
             >
               مجموعه‌ها
@@ -176,9 +182,9 @@ export default function App() {
           </nav>
         </div>
       </header>
-      <main className="shell main-content" ref={mainRef} tabIndex={-1}>
+      <main id="main-content" className="shell main-content" ref={mainRef} tabIndex={-1}>
         {storageStatus !== 'ready' && (
-          <p className="storage-notice" role="status">{storageMessages[storageStatus]}</p>
+          <StatusNotice tone="warning">{storageMessages[storageStatus]}</StatusNotice>
         )}
         {page.kind === 'settings' ? (
           <SettingsPage

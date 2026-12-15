@@ -124,7 +124,7 @@ function StudyCard({ card, sessionId, timed, getCardDeadline, onAnswer }: StudyC
   }, [revealed])
 
   return (
-    <article className="study-card" aria-label="کارت مطالعه">
+    <article className="study-card review-card" aria-label="کارت مطالعه">
       {timed && <StudyCountdown secondsLeft={secondsLeft} />}
       <div>
         <h2>سؤال</h2>
