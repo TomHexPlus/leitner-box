@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { ConfirmDelete, Modal } from '../components/Modal'
-import type { Deck, Flashcard } from '../domain/models'
+import type { Deck, Flashcard, StudyMode } from '../domain/models'
 
 type CardText = Pick<Flashcard, 'question' | 'answer'>
 type CardDialog = { kind: 'create' } | { kind: 'edit' | 'delete'; card: Flashcard }
@@ -10,7 +10,7 @@ interface DeckPageProps {
   deck: Deck
   cards: Flashcard[]
   activeStudyDeckId?: Deck['id']
-  onStudy: () => void
+  onStudy: (mode: StudyMode) => void
   onBack: () => void
   onSave: (text: CardText, id?: Flashcard['id']) => void
   onDelete: (id: Flashcard['id']) => void
@@ -33,11 +33,14 @@ export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBa
           <button className="button" onClick={() => setDialog({ kind: 'create' })}>
             ساخت فلش‌کارت
           </button>
-          {cards.length > 0 && (
-            <button className="button button-primary" onClick={onStudy}>
-              {activeStudyDeckId ? 'ادامهٔ جلسهٔ فعال' : 'شروع مطالعه'}
-            </button>
-          )}
+          {cards.length > 0 && (activeStudyDeckId ? (
+            <button className="button button-primary" onClick={() => onStudy('normal')}>ادامهٔ جلسهٔ فعال</button>
+          ) : (
+            <>
+              <button className="button button-primary" onClick={() => onStudy('normal')}>شروع مطالعه</button>
+              <button className="button" onClick={() => onStudy('timed')}>مطالعهٔ زمان‌دار</button>
+            </>
+          ))}
         </div>
       </div>
 

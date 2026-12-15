@@ -71,7 +71,8 @@ test('the final answer clears the active session and returns the full result', (
   assert.equal(finished.data.activeSession, null)
   assert.deepEqual(finished.data.cards[0], card('latest', now + 6500 + minute))
   assert.deepEqual(finished.result, {
-    totalCards: 2, correct: 1, incorrect: 1, accuracy: 50, changedBoxes: 1, durationMs: 6500, endedEarly: false,
+    mode: 'normal', totalCards: 2, correct: 1, incorrect: 1, timedOut: 0,
+    accuracy: 50, changedBoxes: 1, durationMs: 6500, endedEarly: false,
   })
   assert.equal(recordStudyAnswer(finished.data, 'session', 'latest', 'incorrect', now + 6500), null)
 })
@@ -88,7 +89,8 @@ test('ending early leaves unanswered cards intact and computes accuracy from ans
   assert.strictEqual(ended.data.cards, first.data.cards)
   assert.strictEqual(ended.data.cards[0], data.cards[0])
   assert.deepEqual(ended.result, {
-    totalCards: 2, correct: 1, incorrect: 0, accuracy: 100, changedBoxes: 0, durationMs: 2500, endedEarly: true,
+    mode: 'normal', totalCards: 2, correct: 1, incorrect: 0, timedOut: 0,
+    accuracy: 100, changedBoxes: 0, durationMs: 2500, endedEarly: true,
   })
 })
 
@@ -100,4 +102,30 @@ test('a session can end before any response without a division by zero', () => {
   assert.equal(ended.result.accuracy, 0)
   assert.equal(ended.result.endedEarly, true)
   assert.strictEqual(ended.data.cards, started.cards)
+})
+
+test('a timed session saves its mode and counts an expired card as incorrect and timed out', () => {
+  const started = startStudySession(fixture(), 'deck-a', 'timed-session', now, 'timed')
+  assert.equal(started.activeSession.mode, 'timed')
+  assert.strictEqual(startStudySession(started, 'deck-b', 'other-session', now, 'normal'), started)
+
+  const expiry = now + 15_000
+  const expired = recordStudyAnswer(started, 'timed-session', 'earliest', 'timeout', expiry)
+  assert.deepEqual(expired.data.activeSession.answers, [
+    { cardId: 'earliest', outcome: 'timeout', boxBefore: 2, boxAfter: 1 },
+  ])
+  assert.deepEqual(expired.data.cards[2], card('earliest', expiry + minute, 1))
+  assert.equal(recordStudyAnswer(expired.data, 'timed-session', 'earliest', 'correct', expiry), null)
+
+  const finished = recordStudyAnswer(expired.data, 'timed-session', 'latest', 'incorrect', expiry + 1000)
+  assert.deepEqual(finished.result, {
+    mode: 'timed', totalCards: 2, correct: 0, incorrect: 2, timedOut: 1,
+    accuracy: 0, changedBoxes: 1, durationMs: 16_000, endedEarly: false,
+  })
+})
+
+test('a normal session ignores a timeout action', () => {
+  const started = startStudySession(fixture(), 'deck-a', 'session', now)
+  assert.equal(recordStudyAnswer(started, 'session', 'earliest', 'timeout', now + 15_000), null)
+  assert.deepEqual(started.activeSession.answers, [])
 })

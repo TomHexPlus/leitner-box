@@ -1,14 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Modal } from '../components/Modal'
 import type { Deck, Flashcard, StudyOutcome, StudySession } from '../domain/models'
 import { getCurrentCardId, getNextReviewAt, getStudyCounts } from '../domain/study'
 import type { StudyResult } from '../domain/study'
+import { useStudyCardTimer } from './useStudyCardTimer'
 
 interface StudyPageProps {
   deck: Deck
   cards: Flashcard[]
   session: StudySession | null
   result: StudyResult | null
+  getCardDeadline: (sessionId: string, cardId: Flashcard['id']) => number
   onAnswer: (sessionId: string, cardId: Flashcard['id'], outcome: StudyOutcome) => void
   onEnd: (sessionId: string) => void
   onRetry: () => void
@@ -26,8 +28,8 @@ function studyDuration(durationMs: number) {
   return minutes ? `${number.format(minutes)} دقیقه و ${remainder} ثانیه` : `${remainder} ثانیه`
 }
 
-export default function StudyPage({ deck, cards, session, result, onAnswer, onEnd, onRetry, onBack }: StudyPageProps) {
-  const [confirmEnd, setConfirmEnd] = useState(false)
+export default function StudyPage({ deck, cards, session, result, getCardDeadline, onAnswer, onEnd, onRetry, onBack }: StudyPageProps) {
+  const [confirmEndCardId, setConfirmEndCardId] = useState<Flashcard['id'] | null>(null)
   const currentCardId = session ? getCurrentCardId(session) : undefined
   const currentCard = cards.find((card) => card.id === currentCardId)
 
@@ -41,8 +43,8 @@ export default function StudyPage({ deck, cards, session, result, onAnswer, onEn
           <h1>جلسهٔ مطالعه</h1>
           <p className="study-deck"><bdi>{deck.name}</bdi></p>
         </div>
-        {session && (
-          <button className="button button-remove" onClick={() => setConfirmEnd(true)}>
+        {session && currentCard && (
+          <button className="button button-remove" onClick={() => setConfirmEndCardId(currentCard.id)}>
             پایان جلسه
           </button>
         )}
@@ -56,20 +58,23 @@ export default function StudyPage({ deck, cards, session, result, onAnswer, onEn
           <StudyCard
             key={`${session.id}:${currentCard.id}`}
             card={currentCard}
-            onAnswer={(outcome) => onAnswer(session.id, currentCard.id, outcome)}
+            sessionId={session.id}
+            timed={session.mode === 'timed'}
+            getCardDeadline={getCardDeadline}
+            onAnswer={onAnswer}
           />
         </>
       ) : (
         <NoCardsDue cards={cards} onRetry={onRetry} />
       )}
 
-      {confirmEnd && session && (
-        <Modal title="پایان جلسهٔ مطالعه" onDismiss={() => setConfirmEnd(false)}>
+      {session && currentCard && confirmEndCardId === currentCard.id && (
+        <Modal title="پایان جلسهٔ مطالعه" onDismiss={() => setConfirmEndCardId(null)}>
           <p className="modal-message">پاسخ‌های ثبت‌شده حفظ می‌شوند. کارت‌های بی‌پاسخ برای مرور بعدی می‌مانند.</p>
           <div className="modal-actions">
-            <button className="button" onClick={() => setConfirmEnd(false)}>ادامهٔ مطالعه</button>
+            <button className="button" onClick={() => setConfirmEndCardId(null)}>ادامهٔ مطالعه</button>
             <button className="button button-danger" onClick={() => {
-              setConfirmEnd(false)
+              setConfirmEndCardId(null)
               onEnd(session.id)
             }}>
               پایان و نمایش نتیجه
@@ -99,12 +104,20 @@ function StudyProgress({ session }: { session: StudySession }) {
 
 interface StudyCardProps {
   card: Flashcard
-  onAnswer: (outcome: StudyOutcome) => void
+  sessionId: string
+  timed: boolean
+  getCardDeadline: StudyPageProps['getCardDeadline']
+  onAnswer: StudyPageProps['onAnswer']
 }
 
-function StudyCard({ card, onAnswer }: StudyCardProps) {
+function StudyCard({ card, sessionId, timed, getCardDeadline, onAnswer }: StudyCardProps) {
   const [revealed, setRevealed] = useState(false)
   const focusRef = useRef<HTMLParagraphElement>(null)
+  const getDeadline = useCallback(() => getCardDeadline(sessionId, card.id), [getCardDeadline, sessionId, card.id])
+  const recordAnswer = useCallback((outcome: StudyOutcome) => {
+    onAnswer(sessionId, card.id, outcome)
+  }, [onAnswer, sessionId, card.id])
+  const { secondsLeft, submitAnswer } = useStudyCardTimer(timed ? getDeadline : null, recordAnswer)
 
   useEffect(() => {
     focusRef.current?.focus()
@@ -112,6 +125,7 @@ function StudyCard({ card, onAnswer }: StudyCardProps) {
 
   return (
     <article className="study-card" aria-label="کارت مطالعه">
+      {timed && <StudyCountdown secondsLeft={secondsLeft} />}
       <div>
         <h2>سؤال</h2>
         <p className="study-card-text" dir="auto" ref={revealed ? null : focusRef} tabIndex={-1}>{card.question}</p>
@@ -125,14 +139,27 @@ function StudyCard({ card, onAnswer }: StudyCardProps) {
       <div className="study-card-actions">
         {revealed ? (
           <>
-            <button className="button button-primary" onClick={() => onAnswer('correct')}>بلد بودم</button>
-            <button className="button" onClick={() => onAnswer('incorrect')}>بلد نبودم</button>
+            <button className="button button-primary" onClick={() => submitAnswer('correct')}>بلد بودم</button>
+            <button className="button" onClick={() => submitAnswer('incorrect')}>بلد نبودم</button>
           </>
         ) : (
           <button className="button button-primary" onClick={() => setRevealed(true)}>نمایش پاسخ</button>
         )}
       </div>
     </article>
+  )
+}
+
+function StudyCountdown({ secondsLeft }: { secondsLeft: number }) {
+  const warning = secondsLeft <= 5
+
+  return (
+    <div className={`study-countdown${warning ? ' study-countdown-warning' : ''}`}>
+      <div role="timer" aria-label="زمان باقی‌مانده">
+        <strong>{number.format(secondsLeft)} ثانیه</strong>
+      </div>
+      {warning && <span role="status">۵ ثانیهٔ پایانی</span>}
+    </div>
   )
 }
 
@@ -163,6 +190,7 @@ function ResultPanel({ result }: { result: StudyResult }) {
     ['مدت جلسه', studyDuration(result.durationMs)],
     ['کارت‌های با تغییر جعبه', number.format(result.changedBoxes)],
   ]
+  if (result.mode === 'timed') metrics.push(['کارت‌های با اتمام زمان', number.format(result.timedOut)])
 
   useEffect(() => {
     headingRef.current?.focus()

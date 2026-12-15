@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createFlashcard, removeFlashcard } from './domain/cards'
 import { removeDeck } from './domain/decks'
-import type { AppData, Deck, Flashcard, StudyOutcome } from './domain/models'
-import { finishStudySession, recordStudyAnswer, startStudySession } from './domain/study'
+import type { AppData, Deck, Flashcard, StudyMode, StudyOutcome } from './domain/models'
+import { finishStudySession, recordStudyAnswer, startStudySession, timedCardDurationMs } from './domain/study'
 import type { StudyResult } from './domain/study'
 import DeckPage from './features/DeckPage'
 import DecksPage from './features/DecksPage'
@@ -15,11 +15,18 @@ const storageMessages = {
   unavailable: 'ذخیره‌سازی محلی در دسترس نیست. تغییرات ممکن است بعد از بستن صفحه از دست بروند.',
 }
 
-type Page = { kind: 'decks' } | { kind: 'deck' | 'study'; deckId: Deck['id'] } | { kind: 'settings' }
+type Page = { kind: 'decks' } | { kind: 'deck'; deckId: Deck['id'] }
+  | { kind: 'study'; deckId: Deck['id']; mode: StudyMode } | { kind: 'settings' }
 
 interface AppState {
   data: AppData
   result: StudyResult | null
+}
+
+interface CardDeadline {
+  sessionId: string
+  cardId: Flashcard['id']
+  expiresAt: number
 }
 
 export default function App() {
@@ -28,10 +35,13 @@ export default function App() {
   const [storageStatus, setStorageStatus] = useState(initialSnapshot.status)
   const [page, setPage] = useState<Page>(() => {
     const savedSession = initialSnapshot.data.activeSession
-    return savedSession ? { kind: 'study', deckId: savedSession.deckId } : { kind: 'decks' }
+    return savedSession
+      ? { kind: 'study', deckId: savedSession.deckId, mode: savedSession.mode }
+      : { kind: 'decks' }
   })
   const lastSavedData = useRef(data)
   const mainRef = useRef<HTMLElement>(null)
+  const cardDeadline = useRef<CardDeadline | null>(null)
   const selectedDeck = 'deckId' in page ? data.decks.find((deck) => deck.id === page.deckId) : undefined
   const activeSession = data.activeSession
 
@@ -89,20 +99,30 @@ export default function App() {
     setData((current) => removeFlashcard(current, cardId))
   }
 
-  function openStudy(requestedDeckId: Deck['id']) {
+  function openStudy(requestedDeckId: Deck['id'], requestedMode: StudyMode = 'normal') {
     const deckId = activeSession?.deckId ?? requestedDeckId
+    const mode = activeSession?.mode ?? requestedMode
     if (!activeSession) {
       const sessionId = crypto.randomUUID()
       const now = Date.now()
-      setAppState((current) => ({ data: startStudySession(current.data, deckId, sessionId, now), result: null }))
+      setAppState((current) => ({ data: startStudySession(current.data, deckId, sessionId, now, mode), result: null }))
     }
-    setPage({ kind: 'study', deckId })
+    setPage({ kind: 'study', deckId, mode })
   }
 
-  function answerStudyCard(sessionId: string, cardId: Flashcard['id'], outcome: StudyOutcome) {
+  const getCardDeadline = useCallback((sessionId: string, cardId: Flashcard['id']) => {
+    const existing = cardDeadline.current
+    if (existing?.sessionId === sessionId && existing.cardId === cardId) return existing.expiresAt
+
+    const expiresAt = performance.now() + timedCardDurationMs
+    cardDeadline.current = { sessionId, cardId, expiresAt }
+    return expiresAt
+  }, [])
+
+  const answerStudyCard = useCallback((sessionId: string, cardId: Flashcard['id'], outcome: StudyOutcome) => {
     const now = Date.now()
     setAppState((current) => recordStudyAnswer(current.data, sessionId, cardId, outcome, now) ?? current)
-  }
+  }, [])
 
   function endStudy(sessionId: string) {
     const now = Date.now()
@@ -165,9 +185,10 @@ export default function App() {
             cards={data.cards.filter((card) => card.deckId === selectedDeck.id)}
             session={activeSession}
             result={result}
+            getCardDeadline={getCardDeadline}
             onAnswer={answerStudyCard}
             onEnd={endStudy}
-            onRetry={() => openStudy(selectedDeck.id)}
+            onRetry={() => openStudy(selectedDeck.id, page.mode)}
             onBack={() => setPage({ kind: 'deck', deckId: selectedDeck.id })}
           />
         ) : selectedDeck ? (
@@ -176,7 +197,7 @@ export default function App() {
             deck={selectedDeck}
             cards={data.cards.filter((card) => card.deckId === selectedDeck.id)}
             activeStudyDeckId={activeSession?.deckId}
-            onStudy={() => openStudy(selectedDeck.id)}
+            onStudy={(mode) => openStudy(selectedDeck.id, mode)}
             onBack={() => setPage({ kind: 'decks' })}
             onSave={(text, cardId) => saveCard(selectedDeck.id, text, cardId)}
             onDelete={deleteCard}

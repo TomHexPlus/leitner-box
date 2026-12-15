@@ -1,10 +1,14 @@
 import { isCardDue, scheduleReview } from './leitner.ts'
-import type { AppData, Deck, Flashcard, StudyAnswer, StudyOutcome, StudySession } from './models'
+import type { AppData, Deck, Flashcard, StudyAnswer, StudyMode, StudyOutcome, StudySession } from './models'
+
+export const timedCardDurationMs = 15_000
 
 export interface StudyResult {
+  mode: StudyMode
   totalCards: number
   correct: number
   incorrect: number
+  timedOut: number
   accuracy: number
   changedBoxes: number
   durationMs: number
@@ -31,7 +35,13 @@ export function getStudyCounts(answers: StudyAnswer[]) {
   return { correct, incorrect: answers.length - correct }
 }
 
-export function startStudySession(data: AppData, deckId: Deck['id'], id: string, now: number): AppData {
+export function startStudySession(
+  data: AppData,
+  deckId: Deck['id'],
+  id: string,
+  now: number,
+  mode: StudyMode = 'normal',
+): AppData {
   if (data.activeSession || !data.decks.some((deck) => deck.id === deckId)) return data
 
   const cardIds = data.cards
@@ -41,7 +51,7 @@ export function startStudySession(data: AppData, deckId: Deck['id'], id: string,
 
   if (!cardIds.length) return data
 
-  const activeSession: StudySession = { id, deckId, mode: 'normal', startedAt: now, cardIds, answers: [] }
+  const activeSession: StudySession = { id, deckId, mode, startedAt: now, cardIds, answers: [] }
   return { ...data, activeSession }
 }
 
@@ -55,9 +65,11 @@ export function finishStudySession(data: AppData, sessionId: string, now: number
   return {
     data: { ...data, activeSession: null },
     result: {
+      mode: session.mode,
       totalCards: session.cardIds.length,
       correct,
       incorrect,
+      timedOut: session.answers.filter((answer) => answer.outcome === 'timeout').length,
       accuracy: answeredCount ? Math.round((correct / answeredCount) * 100) : 0,
       changedBoxes: session.answers.filter((answer) => answer.boxBefore !== answer.boxAfter).length,
       durationMs: Math.max(0, now - session.startedAt),
@@ -75,6 +87,7 @@ export function recordStudyAnswer(
 ): StudyUpdate | null {
   const session = data.activeSession
   if (!session || session.id !== sessionId || getCurrentCardId(session) !== cardId) return null
+  if (outcome === 'timeout' && session.mode !== 'timed') return null
 
   const card = data.cards.find((item) => item.id === cardId && item.deckId === session.deckId)
   if (!card) return null

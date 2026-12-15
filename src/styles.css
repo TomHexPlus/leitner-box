@@ -146,6 +146,26 @@ button { cursor: pointer; }
 .study-card-text { font-size: 1.2rem; }
 .study-card :focus { outline-offset: 3px; }
 
+.study-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.study-countdown-warning {
+  background: #fae9e9;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .study-answer {
   background: var(--accent-soft);
   padding: var(--space-3);
@@ -157,7 +177,7 @@ button { cursor: pointer; }
 
 .study-results {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.25rem), 1fr));
   gap: var(--space-2);
 }
 
