@@ -3,6 +3,7 @@ import type { SubmitEvent } from 'react'
 import { ConfirmDelete, Modal } from '../components/Modal'
 import { getDeckCardCounts, getDeckNameError } from '../domain/decks'
 import type { Deck, Flashcard } from '../domain/models'
+import { useReviewClock } from './useReviewClock'
 
 interface DecksPageProps {
   decks: Deck[]
@@ -18,7 +19,8 @@ const numberFormat = new Intl.NumberFormat('fa-IR')
 
 export default function DecksPage({ decks, cards, onOpen, onSave, onDelete }: DecksPageProps) {
   const [dialog, setDialog] = useState<DeckDialog | null>(null)
-  const counts = getDeckCardCounts(cards, Date.now())
+  const now = useReviewClock(cards)
+  const counts = getDeckCardCounts(cards, now)
   const closeDialog = () => setDialog(null)
 
   return (

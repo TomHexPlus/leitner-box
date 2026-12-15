@@ -1,4 +1,5 @@
-import { isBox, isRecord, isText, isTimestamp, readCardCatalog } from '../domain/cardCatalog'
+import { isBox, isRecord, isText, isTimestamp, readCardCatalog } from '../domain/cardCatalog.ts'
+import { getReviewedBox } from '../domain/leitner.ts'
 import type { AppData, Flashcard, Settings, StudyAnswer, StudySession } from '../domain/models'
 
 const STORAGE_KEY = 'leitner-box:data:v1'
@@ -44,6 +45,9 @@ function readSession(
   const answers: StudyAnswer[] = []
   for (const answer of recordedAnswers) {
     if (!isAnswer(answer) || answer.cardId !== cardIds[answers.length]) return null
+    if (mode === 'normal' && answer.outcome === 'timeout') return null
+    if (answer.boxAfter !== getReviewedBox(answer.boxBefore, answer.outcome)
+      || cards.get(answer.cardId)?.box !== answer.boxAfter) return null
     answers.push(answer)
   }
 

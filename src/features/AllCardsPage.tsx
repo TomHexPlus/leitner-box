@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import StatusNotice from '../components/StatusNotice'
 import { searchCards } from '../domain/cardSearch'
@@ -6,7 +6,7 @@ import type { ReviewFilter } from '../domain/cardSearch'
 import { parseCardTransfer, serializeCardTransfer } from '../domain/cardTransfer'
 import type { CardTransfer } from '../domain/cardTransfer'
 import { isCardDue } from '../domain/leitner'
-import { getNextReviewAt } from '../domain/study'
+import { useReviewClock } from './useReviewClock'
 
 interface AllCardsPageProps extends CardTransfer {
   onImport: (transfer: CardTransfer) => void
@@ -24,23 +24,13 @@ type TransferNotice = { kind: 'success' | 'error'; message: string }
 export default function AllCardsPage({ decks, cards, onImport }: AllCardsPageProps) {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ReviewFilter>('all')
-  const [now, setNow] = useState(Date.now)
+  const now = useReviewClock(cards)
   const [importing, setImporting] = useState(false)
   const [notice, setNotice] = useState<TransferNotice | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   const visibleCards = searchCards(cards, query, filter, now)
   const deckNames = new Map(decks.map((deck) => [deck.id, deck.name]))
-
-  useEffect(() => {
-    const next = getNextReviewAt(cards.filter((card) => !isCardDue(card, now)))
-    if (next === null) return
-
-    // Recompute the filter when a card becomes due, even without user input.
-    const delay = Math.min(2_147_483_647, Math.max(0, next - Date.now()))
-    const timerId = window.setTimeout(() => setNow(Date.now()), delay)
-    return () => window.clearTimeout(timerId)
-  }, [cards, now])
 
   function exportCards() {
     const file = new Blob([serializeCardTransfer({ decks, cards })], { type: 'application/json' })

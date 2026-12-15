@@ -19,13 +19,17 @@ const reviewIntervals: Record<BoxNumber, number> = {
   5: 16,
 }
 
+export function getReviewedBox(box: BoxNumber, outcome: StudyOutcome): BoxNumber {
+  return outcome === 'correct' ? correctDestinations[box] : 1
+}
+
 export function scheduleReview(
   card: Flashcard,
   outcome: StudyOutcome,
   settings: Settings,
   reviewedAt: number,
 ): Flashcard {
-  const box = outcome === 'correct' ? correctDestinations[card.box] : 1
+  const box = getReviewedBox(card.box, outcome)
   const unitInMs = settings.testMode ? minuteInMs : dayInMs
 
   return {
