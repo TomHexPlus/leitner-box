@@ -297,6 +297,23 @@ button { cursor: pointer; }
 .study-results dt { color: var(--muted); font-size: var(--font-small); }
 .study-results dd { font-weight: 700; font-size: var(--font-lead); overflow-wrap: anywhere; }
 
+.written-feedback-correct { color: var(--accent); }
+.written-feedback-incorrect { color: var(--danger); }
+
+.written-mistakes ul {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.written-mistakes li {
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+
 .page-heading {
   display: flex;
   align-items: center;

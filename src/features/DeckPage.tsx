@@ -13,6 +13,7 @@ interface DeckPageProps {
   cards: Flashcard[]
   activeStudyDeckId?: Deck['id']
   onStudy: (mode: StudyMode) => void
+  onWrittenQuiz: () => void
   onBack: () => void
   onSave: (text: CardText, id?: Flashcard['id']) => void
   onSaveCloze: (template: ClozeTemplate, groupId?: string) => void
@@ -21,7 +22,9 @@ interface DeckPageProps {
 
 const numberFormat = new Intl.NumberFormat('fa-IR')
 
-export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBack, onSave, onSaveCloze, onDelete }: DeckPageProps) {
+export default function DeckPage({
+  deck, cards, activeStudyDeckId, onStudy, onWrittenQuiz, onBack, onSave, onSaveCloze, onDelete,
+}: DeckPageProps) {
   const [dialog, setDialog] = useState<CardDialog | null>(null)
   const closeDialog = () => setDialog(null)
   const clozeReference = dialog?.kind === 'edit' ? dialog.card.cloze : undefined
@@ -48,6 +51,9 @@ export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBa
               <button className="button" onClick={() => onStudy('timed')}>مطالعهٔ زمان‌دار</button>
             </>
           ))}
+          {cards.length > 0 && (
+            <button className="button" type="button" onClick={onWrittenQuiz}>آزمون نوشتاری</button>
+          )}
         </div>
       </div>
 

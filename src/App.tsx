@@ -14,6 +14,7 @@ import DeckPage from './features/DeckPage'
 import DecksPage from './features/DecksPage'
 import SettingsPage from './features/SettingsPage'
 import StudyPage from './features/StudyPage'
+import WrittenQuizPage from './features/WrittenQuizPage'
 import { loadAppData, saveAppData } from './storage/appDataStorage'
 
 const storageMessages = {
@@ -22,7 +23,8 @@ const storageMessages = {
 }
 
 type Page = { kind: 'decks' } | { kind: 'deck'; deckId: Deck['id'] }
-  | { kind: 'study'; deckId: Deck['id']; mode: StudyMode } | { kind: 'settings' } | { kind: 'cards' }
+  | { kind: 'study'; deckId: Deck['id']; mode: StudyMode } | { kind: 'written'; deckId: Deck['id'] }
+  | { kind: 'settings' } | { kind: 'cards' }
 
 interface CardDeadline {
   sessionId: string
@@ -245,6 +247,13 @@ export default function App() {
             onRetry={() => openStudy(selectedDeck.id, page.mode)}
             onBack={() => setPage({ kind: 'deck', deckId: selectedDeck.id })}
           />
+        ) : selectedDeck && page.kind === 'written' ? (
+          <WrittenQuizPage
+            key={selectedDeck.id}
+            deck={selectedDeck}
+            cards={data.cards.filter((card) => card.deckId === selectedDeck.id)}
+            onBack={() => setPage({ kind: 'deck', deckId: selectedDeck.id })}
+          />
         ) : selectedDeck ? (
           <DeckPage
             key={selectedDeck.id}
@@ -252,6 +261,7 @@ export default function App() {
             cards={data.cards.filter((card) => card.deckId === selectedDeck.id)}
             activeStudyDeckId={activeSession?.deckId}
             onStudy={(mode) => openStudy(selectedDeck.id, mode)}
+            onWrittenQuiz={() => setPage({ kind: 'written', deckId: selectedDeck.id })}
             onBack={() => setPage({ kind: 'decks' })}
             onSave={(text, cardId) => saveCard(selectedDeck.id, text, cardId)}
             onSaveCloze={(template, groupId) => saveCloze(selectedDeck.id, template, groupId)}
