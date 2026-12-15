@@ -275,6 +275,12 @@ button { cursor: pointer; }
   border-block-start: 1px solid var(--line);
 }
 .study-retry { margin-block-start: var(--space-3); }
+.study-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
 
 .study-results {
   display: grid;
@@ -331,8 +337,9 @@ button { cursor: pointer; }
   background: var(--surface-muted);
   border-color: var(--line);
   color: var(--muted);
-  cursor: wait;
+  cursor: default;
 }
+[aria-busy='true'] .button:disabled { cursor: wait; }
 
 .back-button {
   color: var(--accent);

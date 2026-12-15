@@ -13,6 +13,9 @@ interface StudyPageProps {
   result: StudyResult | null
   getCardDeadline: (sessionId: string, cardId: Flashcard['id']) => number
   onAnswer: (sessionId: string, cardId: Flashcard['id'], outcome: StudyOutcome) => void
+  canUndo: boolean
+  canRedo: boolean
+  onHistory: (action: 'undo' | 'redo', sessionId: string) => void
   onEnd: (sessionId: string) => void
   onRetry: () => void
   onBack: () => void
@@ -29,7 +32,9 @@ function studyDuration(durationMs: number) {
   return minutes ? `${number.format(minutes)} دقیقه و ${remainder} ثانیه` : `${remainder} ثانیه`
 }
 
-export default function StudyPage({ deck, cards, session, result, getCardDeadline, onAnswer, onEnd, onRetry, onBack }: StudyPageProps) {
+export default function StudyPage({
+  deck, cards, session, result, getCardDeadline, onAnswer, canUndo, canRedo, onHistory, onEnd, onRetry, onBack,
+}: StudyPageProps) {
   const [confirmEndCardId, setConfirmEndCardId] = useState<Flashcard['id'] | null>(null)
   const currentCardId = session ? getCurrentCardId(session) : undefined
   const currentCard = cards.find((card) => card.id === currentCardId)
@@ -64,6 +69,16 @@ export default function StudyPage({ deck, cards, session, result, getCardDeadlin
             getCardDeadline={getCardDeadline}
             onAnswer={onAnswer}
           />
+          {session.mode === 'normal' && (
+            <div className="study-history-actions" role="group" aria-label="تاریخچهٔ پاسخ‌ها">
+              <button className="button" type="button" disabled={!canUndo} onClick={() => onHistory('undo', session.id)}>
+                بازگرداندن پاسخ <bdi>(Undo)</bdi>
+              </button>
+              <button className="button" type="button" disabled={!canRedo} onClick={() => onHistory('redo', session.id)}>
+                اعمال دوباره <bdi>(Redo)</bdi>
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <NoCardsDue cards={cards} onRetry={onRetry} />
@@ -96,7 +111,7 @@ function StudyProgress({ session }: { session: StudySession }) {
     <div className="study-progress">
       <div className="study-progress-label">
         <strong>کارت {number.format(current)} از {number.format(total)}</strong>
-        <span>درست {number.format(correct)} · غلط {number.format(incorrect)}</span>
+        <span aria-live="polite">درست {number.format(correct)} · غلط {number.format(incorrect)}</span>
       </div>
       <progress aria-label="کارت‌های پاسخ‌داده‌شده" value={session.answers.length} max={total} />
     </div>

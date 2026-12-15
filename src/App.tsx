@@ -6,8 +6,9 @@ import { deleteClozeCard, saveClozeGroup } from './domain/cloze'
 import type { ClozeTemplate } from './domain/cloze'
 import { removeDeck } from './domain/decks'
 import type { AppData, Deck, Flashcard, StudyMode, StudyOutcome } from './domain/models'
-import { finishStudySession, recordStudyAnswer, startStudySession, timedCardDurationMs } from './domain/study'
-import type { StudyResult } from './domain/study'
+import { finishStudySession, startStudySession, timedCardDurationMs } from './domain/study'
+import { answerWithStudyHistory, reconcileStudyHistory, redoStudyAnswer, undoStudyAnswer } from './domain/studyHistory'
+import type { StudyState } from './domain/studyHistory'
 import AllCardsPage from './features/AllCardsPage'
 import DeckPage from './features/DeckPage'
 import DecksPage from './features/DecksPage'
@@ -23,11 +24,6 @@ const storageMessages = {
 type Page = { kind: 'decks' } | { kind: 'deck'; deckId: Deck['id'] }
   | { kind: 'study'; deckId: Deck['id']; mode: StudyMode } | { kind: 'settings' } | { kind: 'cards' }
 
-interface AppState {
-  data: AppData
-  result: StudyResult | null
-}
-
 interface CardDeadline {
   sessionId: string
   cardId: Flashcard['id']
@@ -36,7 +32,9 @@ interface CardDeadline {
 
 export default function App() {
   const [initialSnapshot] = useState(loadAppData)
-  const [{ data, result }, setAppState] = useState<AppState>({ data: initialSnapshot.data, result: null })
+  const [{ data, result, history }, setAppState] = useState<StudyState>({
+    data: initialSnapshot.data, result: null, history: null,
+  })
   const [storageStatus, setStorageStatus] = useState(initialSnapshot.status)
   const [page, setPage] = useState<Page>(() => {
     const savedSession = initialSnapshot.data.activeSession
@@ -71,7 +69,15 @@ export default function App() {
   }, [page])
 
   function setData(update: (current: AppData) => AppData) {
-    setAppState((current) => ({ ...current, data: update(current.data) }))
+    setAppState((current) => {
+      const next = update(current.data)
+      if (next === current.data) return current
+
+      const history = next.activeSession === current.data.activeSession
+        ? current.history
+        : reconcileStudyHistory(current.history, next.activeSession)
+      return { ...current, data: next, history }
+    })
   }
 
   function saveDeck(name: string, deckId?: Deck['id']) {
@@ -123,7 +129,9 @@ export default function App() {
     if (!activeSession) {
       const sessionId = crypto.randomUUID()
       const now = Date.now()
-      setAppState((current) => ({ data: startStudySession(current.data, deckId, sessionId, now, mode), result: null }))
+      setAppState((current) => ({
+        data: startStudySession(current.data, deckId, sessionId, now, mode), result: null, history: null,
+      }))
     }
     setPage({ kind: 'study', deckId, mode })
   }
@@ -139,12 +147,22 @@ export default function App() {
 
   const answerStudyCard = useCallback((sessionId: string, cardId: Flashcard['id'], outcome: StudyOutcome) => {
     const now = Date.now()
-    setAppState((current) => recordStudyAnswer(current.data, sessionId, cardId, outcome, now) ?? current)
+    setAppState((current) => answerWithStudyHistory(current, sessionId, cardId, outcome, now))
   }, [])
+
+  function changeStudyHistory(action: 'undo' | 'redo', sessionId: string) {
+    const now = Date.now()
+    setAppState((current) => action === 'undo'
+      ? undoStudyAnswer(current, sessionId)
+      : redoStudyAnswer(current, sessionId, now))
+  }
 
   function endStudy(sessionId: string) {
     const now = Date.now()
-    setAppState((current) => finishStudySession(current.data, sessionId, now) ?? current)
+    setAppState((current) => {
+      const finished = finishStudySession(current.data, sessionId, now)
+      return finished ? { ...finished, history: null } : current
+    })
   }
 
   return (
@@ -220,6 +238,9 @@ export default function App() {
             result={result}
             getCardDeadline={getCardDeadline}
             onAnswer={answerStudyCard}
+            canUndo={Boolean(history?.past.length)}
+            canRedo={Boolean(history?.future.length)}
+            onHistory={changeStudyHistory}
             onEnd={endStudy}
             onRetry={() => openStudy(selectedDeck.id, page.mode)}
             onBack={() => setPage({ kind: 'deck', deckId: selectedDeck.id })}
