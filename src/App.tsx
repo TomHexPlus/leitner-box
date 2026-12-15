@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import StatusNotice from './components/StatusNotice'
 import { mergeCardTransfer } from './domain/cardTransfer'
 import { createFlashcard, removeFlashcard } from './domain/cards'
+import { deleteClozeCard, saveClozeGroup } from './domain/cloze'
+import type { ClozeTemplate } from './domain/cloze'
 import { removeDeck } from './domain/decks'
 import type { AppData, Deck, Flashcard, StudyMode, StudyOutcome } from './domain/models'
 import { finishStudySession, recordStudyAnswer, startStudySession, timedCardDurationMs } from './domain/study'
@@ -103,7 +105,16 @@ export default function App() {
   }
 
   function deleteCard(cardId: Flashcard['id']) {
-    setData((current) => removeFlashcard(current, cardId))
+    setData((current) => {
+      const card = current.cards.find((item) => item.id === cardId)
+      return card?.cloze ? deleteClozeCard(current, card) : removeFlashcard(current, cardId)
+    })
+  }
+
+  function saveCloze(deckId: Deck['id'], template: ClozeTemplate, groupId: string = crypto.randomUUID()) {
+    const newIds = template.blanks.map(() => crypto.randomUUID())
+    const now = Date.now()
+    setData((current) => saveClozeGroup(current, deckId, groupId, template, newIds, now))
   }
 
   function openStudy(requestedDeckId: Deck['id'], requestedMode: StudyMode = 'normal') {
@@ -222,6 +233,7 @@ export default function App() {
             onStudy={(mode) => openStudy(selectedDeck.id, mode)}
             onBack={() => setPage({ kind: 'decks' })}
             onSave={(text, cardId) => saveCard(selectedDeck.id, text, cardId)}
+            onSaveCloze={(template, groupId) => saveCloze(selectedDeck.id, template, groupId)}
             onDelete={deleteCard}
           />
         ) : (

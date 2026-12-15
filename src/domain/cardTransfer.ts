@@ -1,4 +1,6 @@
 import { isRecord, readCardCatalog } from './cardCatalog.ts'
+import { registerClozeSlot } from './cloze.ts'
+import type { ClozeGroups } from './cloze'
 import { comparableName } from './decks.ts'
 import type { AppData } from './models'
 
@@ -32,6 +34,10 @@ export function mergeCardTransfer(current: AppData, transfer: CardTransfer): App
   const decksByName = new Map(decks.map((deck) => [comparableName(deck.name), deck]))
   const targetDeckIds = new Map<string, string>()
   const cardIds = new Set(cards.map((card) => card.id))
+  const clozeGroups: ClozeGroups = new Map()
+  for (const card of cards) {
+    if (card.cloze) registerClozeSlot(clozeGroups, card.deckId, card.cloze)
+  }
 
   for (const deck of transfer.decks) {
     const name = comparableName(deck.name)
@@ -47,6 +53,7 @@ export function mergeCardTransfer(current: AppData, transfer: CardTransfer): App
   for (const card of transfer.cards) {
     const deckId = targetDeckIds.get(card.deckId)
     if (deckId === undefined || cardIds.has(card.id)) continue
+    if (card.cloze && !registerClozeSlot(clozeGroups, deckId, card.cloze)) continue
     cards.push({ ...card, deckId })
     cardIds.add(card.id)
   }

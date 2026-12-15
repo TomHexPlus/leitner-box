@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Modal } from '../components/Modal'
+import { getClozePrompt, parseClozeTemplate } from '../domain/cloze'
 import type { Deck, Flashcard, StudyOutcome, StudySession } from '../domain/models'
 import { getCurrentCardId, getNextReviewAt, getStudyCounts } from '../domain/study'
 import type { StudyResult } from '../domain/study'
@@ -118,6 +119,8 @@ function StudyCard({ card, sessionId, timed, getCardDeadline, onAnswer }: StudyC
     onAnswer(sessionId, card.id, outcome)
   }, [onAnswer, sessionId, card.id])
   const { secondsLeft, submitAnswer } = useStudyCardTimer(timed ? getDeadline : null, recordAnswer)
+  const template = card.cloze ? parseClozeTemplate(card.cloze.source) : null
+  const cloze = template && card.cloze ? getClozePrompt(template, card.cloze.blankIndex) : null
 
   useEffect(() => {
     focusRef.current?.focus()
@@ -127,10 +130,12 @@ function StudyCard({ card, sessionId, timed, getCardDeadline, onAnswer }: StudyC
     <article className="study-card review-card" aria-label="کارت مطالعه">
       {timed && <StudyCountdown secondsLeft={secondsLeft} />}
       <div>
-        <h2>سؤال</h2>
-        <p className="study-card-text" dir="auto" ref={revealed ? null : focusRef} tabIndex={-1}>{card.question}</p>
+        <h2>{revealed && cloze ? 'پاسخ' : 'سؤال'}</h2>
+        <p className="study-card-text" dir="auto" ref={!revealed || cloze ? focusRef : null} tabIndex={-1}>
+          {revealed && cloze ? <>{cloze.before}<mark className="cloze-answer">{cloze.answer}</mark>{cloze.after}</> : card.question}
+        </p>
       </div>
-      {revealed && (
+      {revealed && !cloze && (
         <div className="study-answer">
           <h2>پاسخ</h2>
           <p className="study-card-text" dir="auto" ref={focusRef} tabIndex={-1}>{card.answer}</p>

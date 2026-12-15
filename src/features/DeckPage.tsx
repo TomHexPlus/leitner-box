@@ -1,10 +1,12 @@
 import { useId, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { ConfirmDelete, Modal } from '../components/Modal'
+import ClozeForm from './ClozeForm'
+import type { ClozeTemplate } from '../domain/cloze'
 import type { Deck, Flashcard, StudyMode } from '../domain/models'
 
 type CardText = Pick<Flashcard, 'question' | 'answer'>
-type CardDialog = { kind: 'create' } | { kind: 'edit' | 'delete'; card: Flashcard }
+type CardDialog = { kind: 'create' | 'cloze' } | { kind: 'edit' | 'delete'; card: Flashcard }
 
 interface DeckPageProps {
   deck: Deck
@@ -13,14 +15,16 @@ interface DeckPageProps {
   onStudy: (mode: StudyMode) => void
   onBack: () => void
   onSave: (text: CardText, id?: Flashcard['id']) => void
+  onSaveCloze: (template: ClozeTemplate, groupId?: string) => void
   onDelete: (id: Flashcard['id']) => void
 }
 
 const numberFormat = new Intl.NumberFormat('fa-IR')
 
-export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBack, onSave, onDelete }: DeckPageProps) {
+export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBack, onSave, onSaveCloze, onDelete }: DeckPageProps) {
   const [dialog, setDialog] = useState<CardDialog | null>(null)
   const closeDialog = () => setDialog(null)
+  const clozeReference = dialog?.kind === 'edit' ? dialog.card.cloze : undefined
 
   return (
     <>
@@ -32,6 +36,9 @@ export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBa
         <div className="item-actions">
           <button className="button" onClick={() => setDialog({ kind: 'create' })}>
             ساخت فلش‌کارت
+          </button>
+          <button className="button" onClick={() => setDialog({ kind: 'cloze' })}>
+            ساخت کارت جای خالی
           </button>
           {cards.length > 0 && (activeStudyDeckId ? (
             <button className="button button-primary" onClick={() => onStudy('normal')}>ادامهٔ جلسهٔ فعال</button>
@@ -47,14 +54,14 @@ export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBa
       {cards.length === 0 ? (
         <div className="empty-state">
           <h2>این مجموعه هنوز کارتی ندارد</h2>
-          <p>با یک سؤال و پاسخ، اولین فلش‌کارتت را بساز.</p>
+          <p>با یک سؤال و پاسخ یا یک متن جای خالی، اولین کارتت را بساز.</p>
         </div>
       ) : (
         <ul className="item-grid">
           {cards.map((card) => (
             <li key={card.id} className="item flashcard">
               <article aria-label={`فلش‌کارت ${card.question}`}>
-                <div className="card-meta">جعبهٔ {numberFormat.format(card.box)}</div>
+                <div className="card-meta">{card.cloze && 'جای خالی · '}جعبهٔ {numberFormat.format(card.box)}</div>
                 <dl className="card-text">
                   <div>
                     <dt>سؤال</dt>
@@ -100,7 +107,18 @@ export default function DeckPage({ deck, cards, activeStudyDeckId, onStudy, onBa
         </ConfirmDelete>
       )}
 
-      {dialog && dialog.kind !== 'delete' && (
+      {(dialog?.kind === 'cloze' || clozeReference) && (
+        <ClozeForm
+          reference={clozeReference}
+          onSave={(template, groupId) => {
+            onSaveCloze(template, groupId)
+            closeDialog()
+          }}
+          onDismiss={closeDialog}
+        />
+      )}
+
+      {(dialog?.kind === 'create' || (dialog?.kind === 'edit' && !clozeReference)) && (
         <CardForm
           card={dialog.kind === 'edit' ? dialog.card : undefined}
           onSave={(text, id) => {
